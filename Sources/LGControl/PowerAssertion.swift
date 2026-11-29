@@ -14,14 +14,18 @@ final class PowerAssertion {
 
     /// Idempotent: a second hold doesn't create more assertions; it only retries a missing one.
     /// A new reason is written onto the held assertions so `pmset -g assertions` stays current.
-    func hold(reason: String) {
+    /// `display: false` lets the screens sleep while the Mac itself stays awake.
+    func hold(reason: String, display: Bool = true) {
         if reason != self.reason {
             for id in [displayID, systemID] where id != 0 {
                 IOPMAssertionSetProperty(id, kIOPMAssertionDetailsKey as CFString, reason as CFString)
             }
             self.reason = reason
         }
-        if displayID == 0 {
+        if !display, displayID != 0 {
+            IOPMAssertionRelease(displayID)
+            displayID = 0
+        } else if display, displayID == 0 {
             displayID = Self.create(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, reason: reason)
         }
         if systemID == 0 {

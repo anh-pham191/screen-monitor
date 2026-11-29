@@ -13,6 +13,12 @@ public enum KeepAwakeState {
         }
     }
 
+    /// The display assertion would keep the built-in screen lit under a closed lid, so a lid
+    /// session lets it go while the lid is shut and takes it back when the lid opens.
+    public static func holdsDisplay(_ decision: KeepAwakeDecision, lidClosed: Bool) -> Bool {
+        decision.hold && !(decision.holdLid && lidClosed)
+    }
+
     public static func reasonLabel(_ reason: KeepAwakeReason?) -> String? {
         switch reason {
         case .timer: return "Timer"

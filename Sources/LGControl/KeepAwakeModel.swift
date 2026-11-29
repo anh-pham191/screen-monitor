@@ -146,7 +146,8 @@ final class KeepAwakeModel: ObservableObject {
             tooHot: thermal == .serious || thermal == .critical))
 
         if d.hold {
-            assertion.hold(reason: Self.assertionReason(d.reason))
+            assertion.hold(reason: Self.assertionReason(d.reason),
+                           display: KeepAwakeState.holdsDisplay(d, lidClosed: d.holdLid && LidSleep.isClosed))
         } else {
             assertion.release()
         }

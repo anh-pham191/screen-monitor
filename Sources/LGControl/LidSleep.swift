@@ -19,6 +19,15 @@ final class LidSleep {
                                                kCFAllocatorDefault, 0)?.takeRetainedValue() != nil
     }()
 
+    /// True while the lid is shut. Read fresh each time; the model checks it on every tick.
+    static var isClosed: Bool {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        guard service != 0 else { return false }
+        defer { IOObjectRelease(service) }
+        return IORegistryEntryCreateCFProperty(service, "AppleClamshellState" as CFString,
+                                               kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool ?? false
+    }
+
     private var connection: io_connect_t = 0
     // Starts as "may be disabled" so the first release clears a setting left by a crash or force
     // quit: closing the connection or quitting isn't known to restore lid sleep.

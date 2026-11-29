@@ -153,3 +153,14 @@ private func inputs(timerEnd: Date? = nil, untilStopped: Bool = false, lidRuleOn
     #expect(sends == 2)
     #expect(hold.heldOnBattery == false)
 }
+
+// MARK: - Display under a closed lid
+
+@Test func displayAssertionDroppedOnlyWhileLidSessionHasLidClosed() {
+    let lidSession = KeepAwakeDecision(hold: true, reason: .untilStopped, clearTimer: false, stopped: nil, holdLid: true)
+    let plain = KeepAwakeDecision(hold: true, reason: .timer(remaining: 60), clearTimer: false, stopped: nil)
+    #expect(!KeepAwakeState.holdsDisplay(lidSession, lidClosed: true))
+    #expect(KeepAwakeState.holdsDisplay(lidSession, lidClosed: false))
+    #expect(KeepAwakeState.holdsDisplay(plain, lidClosed: true))
+    #expect(!KeepAwakeState.holdsDisplay(.idle, lidClosed: false))
+}
