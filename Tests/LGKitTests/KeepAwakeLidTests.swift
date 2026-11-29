@@ -164,3 +164,10 @@ private func inputs(timerEnd: Date? = nil, untilStopped: Bool = false, lidRuleOn
     #expect(KeepAwakeState.holdsDisplay(plain, lidClosed: true))
     #expect(!KeepAwakeState.holdsDisplay(.idle, lidClosed: false))
 }
+
+@Test func screenCanSleepDropsDisplayButKeepsTheMacAwake() {
+    let timer = KeepAwakeDecision(hold: true, reason: .timer(remaining: 60), clearTimer: false, stopped: nil)
+    #expect(!KeepAwakeState.holdsDisplay(timer, lidClosed: false, screenCanSleep: true))
+    #expect(KeepAwakeState.holdsDisplay(timer, lidClosed: false, screenCanSleep: false))
+    #expect(timer.hold)
+}

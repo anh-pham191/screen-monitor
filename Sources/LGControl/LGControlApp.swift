@@ -71,7 +71,7 @@ struct LGControlApp: App {
         }
 
         Settings {
-            SettingsView().environmentObject(model).environmentObject(softwareBrightness).environmentObject(keepAwake)
+            SettingsView().environmentObject(model).environmentObject(softwareBrightness)
         }
     }
 }

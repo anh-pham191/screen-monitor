@@ -124,15 +124,28 @@ private struct SoftwareScreenRow: View {
 private struct KeepAwakeSection: View {
     @EnvironmentObject private var keepAwake: KeepAwakeModel
     @EnvironmentObject private var monitor: MonitorModel
+    // Starts closed each time: the panel rebuilds its content on every open.
+    @State private var showOptions = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center) {
                 Text("Keep Awake").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 if keepAwake.decision.hold, let reason = KeepAwakeState.reasonLabel(keepAwake.decision.reason) {
                     Text(reason).font(.system(size: 11)).foregroundStyle(.green)
                 }
+                Button { showOptions.toggle() } label: {
+                    Image(systemName: showOptions ? "gearshape.fill" : "gearshape")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(showOptions ? Color.white : Color.secondary)
+                        .frame(width: 22, height: 22)
+                        .background(showOptions ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary),
+                                    in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showOptions ? "Hide Keep Awake options" : "Show Keep Awake options")
             }
             card
             // One row of seven, the six timers then ∞ for no limit: the panel is 300 pt wide, so
@@ -148,13 +161,7 @@ private struct KeepAwakeSection: View {
                 }
                 .accessibilityLabel("No limit")
             }
-            if LidSleep.isSupported {
-                Toggle(isOn: $keepAwake.lidRuleOn) {
-                    Text("Keep running with lid closed").font(.system(size: 11))
-                }
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-            }
+            if showOptions { KeepAwakeOptions() }
             switch keepAwake.lastStop {
             case .lowBattery(let threshold):
                 Text("Stopped: battery below \(threshold)%").font(.caption).foregroundStyle(.orange)
@@ -191,6 +198,84 @@ private struct KeepAwakeSection: View {
     /// Added to a manual session's subtitle while closing the lid won't sleep the Mac.
     private var lidNote: String {
         keepAwake.decision.holdLid ? " · lid can close" : ""
+    }
+}
+
+/// Every Keep Awake option, opened from the gear beside the section title. They live here only,
+/// not in the Settings window. Laid out like Control Center: icon, label, control on the right.
+private struct KeepAwakeOptions: View {
+    @EnvironmentObject private var keepAwake: KeepAwakeModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if LidSleep.isSupported {
+                OptionRow(icon: "laptopcomputer", title: "Keep running with lid closed",
+                          detail: "Stops if your Mac gets too hot") {
+                    switchControl($keepAwake.lidRuleOn)
+                }
+                Divider().padding(.leading, 34)
+            }
+            OptionRow(icon: "display", title: "Let the screen turn off") {
+                switchControl($keepAwake.screenCanSleep)
+            }
+            Divider().padding(.leading, 34)
+            OptionRow(icon: "rectangle.2.swap", title: "Keep awake on another input") {
+                switchControl($keepAwake.awayRuleOn)
+            }
+            Divider().padding(.leading, 34)
+            OptionRow(icon: "battery.25percent", title: "Stop below battery",
+                      detail: "Only while on battery power") {
+                Menu {
+                    ForEach(Array(stride(from: 5, through: 50, by: 5)), id: \.self) { level in
+                        Button("\(level)%") { keepAwake.batteryThreshold = level }
+                    }
+                } label: {
+                    Text("\(keepAwake.batteryThreshold)%").monospacedDigit()
+                }
+                .menuStyle(.button)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                .accessibilityLabel("Stop below battery, \(keepAwake.batteryThreshold) percent")
+            }
+        }
+        .padding(.vertical, 2)
+        .background(.quinary, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary, lineWidth: 0.5))
+    }
+
+    private func switchControl(_ isOn: Binding<Bool>) -> some View {
+        Toggle("", isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+    }
+}
+
+/// One option: a tinted icon, a title with an optional note under it, and its control on the right.
+private struct OptionRow<Control: View>: View {
+    let icon: String
+    let title: String
+    var detail: String?
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 20, height: 20)
+                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 5))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 11.5))
+                if let detail {
+                    Text(detail).font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 6)
+            control()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
     }
 }
 

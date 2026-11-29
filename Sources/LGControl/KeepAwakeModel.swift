@@ -11,6 +11,7 @@ final class KeepAwakeModel: ObservableObject {
         static let away = "keepAwakePS5"
         static let threshold = "keepAwakeBatteryThreshold"
         static let lidClosed = "keepAwakeLidClosed"
+        static let screenCanSleep = "keepAwakeScreenCanSleep"
     }
 
     @Published private(set) var timerEnd: Date?
@@ -32,6 +33,13 @@ final class KeepAwakeModel: ObservableObject {
     @Published var lidRuleOn: Bool {
         didSet {
             defaults.set(lidRuleOn, forKey: Keys.lidClosed)
+            evaluate()
+        }
+    }
+    /// Keep Awake keeps only the Mac awake and lets the screens sleep as usual.
+    @Published var screenCanSleep: Bool {
+        didSet {
+            defaults.set(screenCanSleep, forKey: Keys.screenCanSleep)
             evaluate()
         }
     }
@@ -64,6 +72,7 @@ final class KeepAwakeModel: ObservableObject {
         self.monitor = monitor
         awayRuleOn = defaults.object(forKey: Keys.away) as? Bool ?? true
         lidRuleOn = defaults.object(forKey: Keys.lidClosed) as? Bool ?? false
+        screenCanSleep = defaults.object(forKey: Keys.screenCanSleep) as? Bool ?? false
         batteryThreshold = KeepAwakePolicy.clampThreshold(defaults.object(forKey: Keys.threshold) as? Int ?? 20)
 
         // @Published emits in willSet, so the sink must hand the new value in rather than
@@ -147,7 +156,8 @@ final class KeepAwakeModel: ObservableObject {
 
         if d.hold {
             assertion.hold(reason: Self.assertionReason(d.reason),
-                           display: KeepAwakeState.holdsDisplay(d, lidClosed: d.holdLid && LidSleep.isClosed))
+                           display: KeepAwakeState.holdsDisplay(d, lidClosed: d.holdLid && LidSleep.isClosed,
+                                                                screenCanSleep: screenCanSleep))
         } else {
             assertion.release()
         }

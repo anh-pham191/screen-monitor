@@ -121,8 +121,8 @@ from the private DisplayServices framework (read only; nothing is written to the
 ## Keep Awake
 
 The Keep Awake section of the menu bar panel stops both the screens and the Mac going to sleep
-while you're not touching them. Pick a preset (`1h`, `2h`, `4h`, `6h`, `8h` or
-`10h`) and a card shows a ring that empties as time runs out, a running clock and when it ends,
+while you're not touching them (or only the Mac; see **Let the screen turn off** below). Pick a
+preset (`1h`, `2h`, `4h`, `6h`, `8h` or `10h`) and a card shows a ring that empties as time runs out, a running clock and when it ends,
 with a small ✕ to stop. Picking another
 preset starts again from now. While it runs, the menu bar icon shows the time left, such as
 `1h 15m`.
@@ -131,21 +131,26 @@ The last preset, `∞`, has no time limit: it runs until you press ✕, and the 
 `No limit`, `until you stop it`. The battery rule below still ends it, and the menu bar icon
 shows `∞`.
 
-- **Away rule:** Settings › Keep Awake › **Keep awake while the screen shows another input** (on
-  by default) keeps the Mac awake while the screen is on a port other than the Mac's, and the
-  badge reads that port, such as `HDMI 2`. It ends when you switch back to the Mac from Screen
-  Monitor. The screen answers on every input, so a switch made with the monitor's own buttons
-  can't be seen; the rule therefore gives up after 8 hours.
-- **Battery rule:** **Stop when battery is below** (5–50%, default 20%) ends Keep Awake when the
-  MacBook is on battery and drops below that level, and the panel shows
-  `Stopped: battery below 20%`. Plugged in, Keep Awake runs until its timer ends or you stop it.
-- **Lid closed:** on a MacBook, the panel's **Keep running with lid closed** switch keeps the Mac
-  running when you close the lid, on battery and with nothing plugged in, while a timer or `∞`
-  session runs. The card adds `lid can close`. When the session ends, closing the lid sleeps the
-  Mac as usual. Locking the screen has never stopped Keep Awake; this switch is only about the lid.
-- **Heat stop:** with the lid switch on, Keep Awake ends if macOS reports the Mac is getting too
-  hot, and the panel shows `Stopped: your Mac got too hot`. Even so, don't leave it running with
-  the lid closed in a bag or sleeve: a closed Mac with no airflow heats up fast.
+The gear beside **Keep Awake** in the panel opens its options:
+
+- **Keep running with lid closed** (MacBooks only): keeps the Mac running when you close the lid,
+  on battery and with nothing plugged in, while a timer or `∞` session runs. The card adds
+  `lid can close`, and the built-in screen turns off while the lid is shut. When the session ends,
+  closing the lid sleeps the Mac as usual. Locking the screen has never stopped Keep Awake; this
+  option is only about the lid.
+- **Let the screen turn off** (off by default): keeps only the Mac awake, for background work such
+  as builds or Claude Code; the screens sleep after their usual idle time.
+- **Keep awake on another input** (on by default): keeps the Mac awake while the screen is on a
+  port other than the Mac's, and the badge reads that port, such as `HDMI 2`. It ends when you
+  switch back to the Mac from Screen Monitor. The screen answers on every input, so a switch made
+  with the monitor's own buttons can't be seen; the rule therefore gives up after 8 hours.
+- **Stop below battery** (5–50%, default 20%): ends Keep Awake when the MacBook is on battery and
+  drops below that level, and the panel shows `Stopped: battery below 20%`. Plugged in, Keep Awake
+  runs until its timer ends or you stop it.
+
+With the lid option on, Keep Awake also ends if macOS reports the Mac is getting too hot, and the
+panel shows `Stopped: your Mac got too hot`. Even so, don't leave it running with the lid closed
+in a bag or sleeve: a closed Mac with no airflow heats up fast.
 
 To check the hold, run:
 
@@ -154,7 +159,8 @@ pmset -g assertions | grep -i "Screen Monitor"
 ```
 
 While Keep Awake holds it lists two `Screen Monitor: Keep Awake` assertions (display and system
-idle sleep); after Stop, or when the app quits, it lists none.
+idle sleep), or only the system one when the screen may turn off or the lid is closed in a lid
+session; after Stop, or when the app quits, it lists none.
 
 ## Tests
 

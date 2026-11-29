@@ -11,7 +11,6 @@ struct SettingsView: View {
             WindowsSection()
             BrightnessSyncSection()
             OtherScreensSection()
-            KeepAwakeSection()
             GeneralSection()
         }
         .formStyle(.grouped)
@@ -181,40 +180,6 @@ private struct OtherScreensSection: View {
             .toggleStyle(.switch)
         } header: {
             Text("Other screens")
-        }
-    }
-}
-
-// MARK: Keep Awake
-
-private struct KeepAwakeSection: View {
-    @EnvironmentObject private var keepAwake: KeepAwakeModel
-
-    var body: some View {
-        Section {
-            Toggle(isOn: $keepAwake.awayRuleOn) {
-                Text("Keep awake while the screen shows another input")
-                Text("Your Mac won’t sleep while it’s on another input; ends when you switch back.")
-            }
-            .toggleStyle(.switch)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Stop when battery is below")
-                    Spacer()
-                    Text("\(keepAwake.batteryThreshold)%").monospacedDigit().foregroundStyle(.secondary)
-                }
-                Slider(value: Binding(
-                    get: { Double(keepAwake.batteryThreshold) },
-                    set: { keepAwake.batteryThreshold = Int($0.rounded()) }),
-                       in: 5...50, step: 5)
-                    .labelsHidden()
-            }
-        } header: {
-            Text("Keep Awake")
-        } footer: {
-            Text("The battery stop works only on battery power; plugged in, Keep Awake runs until its timer ends or you stop it."
-                 + (LidSleep.isSupported ? " With “Keep running with lid closed” on, Keep Awake also stops if your Mac gets too hot." : ""))
-                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }
