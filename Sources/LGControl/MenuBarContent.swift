@@ -135,16 +135,33 @@ private struct KeepAwakeSection: View {
                 }
             }
             card
-            // One row of six: the panel is 300 pt wide, so labels stay short and nothing wraps.
+            // One row of seven, the six timers then ∞ for no limit: the panel is 300 pt wide, so
+            // labels stay short and nothing wraps.
             HStack(spacing: 4) {
                 ForEach(KeepAwakePreset.allCases, id: \.self) { preset in
                     PresetButton(label: preset.label, on: keepAwake.activePreset == preset) {
                         keepAwake.start(preset)
                     }
                 }
+                PresetButton(label: "∞", on: keepAwake.untilStopped) {
+                    keepAwake.startUntilStopped()
+                }
+                .accessibilityLabel("No limit")
             }
-            if case .lowBattery(let threshold) = keepAwake.lastStop {
+            if LidSleep.isSupported {
+                Toggle(isOn: $keepAwake.lidRuleOn) {
+                    Text("Keep running with lid closed").font(.system(size: 11))
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            }
+            switch keepAwake.lastStop {
+            case .lowBattery(let threshold):
                 Text("Stopped: battery below \(threshold)%").font(.caption).foregroundStyle(.orange)
+            case .tooHot:
+                Text("Stopped: your Mac got too hot").font(.caption).foregroundStyle(.orange)
+            default:
+                EmptyView()
             }
         }
     }
@@ -155,9 +172,12 @@ private struct KeepAwakeSection: View {
             let total = keepAwake.activePreset?.duration ?? 0
             RingCard(progress: KeepAwakePolicy.ringProgress(remaining: remaining, total: total),
                      title: KeepAwakePolicy.clockText(remaining),
-                     subtitle: keepAwake.timerEnd.map {
+                     subtitle: (keepAwake.timerEnd.map {
                          "until " + $0.formatted(Date.FormatStyle().hour().minute())
-                     } ?? "",
+                     } ?? "") + lidNote,
+                     stop: keepAwake.stop)
+        case .untilStopped where keepAwake.decision.hold:
+            RingCard(progress: 1, title: "No limit", subtitle: "until you stop it" + lidNote,
                      stop: keepAwake.stop)
         case .otherInput where keepAwake.decision.hold:
             // No stop button: the away rule is a setting, and the card can't switch it off.
@@ -166,6 +186,11 @@ private struct KeepAwakeSection: View {
         default:
             EmptyView()
         }
+    }
+
+    /// Added to a manual session's subtitle while closing the lid won't sleep the Mac.
+    private var lidNote: String {
+        keepAwake.decision.holdLid ? " · lid can close" : ""
     }
 }
 

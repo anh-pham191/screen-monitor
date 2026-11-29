@@ -17,9 +17,16 @@ public struct KeepAwakeInputs: Equatable, Sendable {
     public var batteryPercent: Int?
     public var batteryThreshold: Int
     public var awaySince: Date?
+    /// A manual session with no end time, running until the user stops it.
+    public var untilStopped: Bool
+    /// The user's switch for keeping a manual session running with the lid closed.
+    public var lidRuleOn: Bool
+    /// macOS reports the thermal state as serious or worse.
+    public var tooHot: Bool
 
     public init(timerEnd: Date?, now: Date, awayFromMac: Bool, awayRuleOn: Bool, onBattery: Bool,
-                batteryPercent: Int?, batteryThreshold: Int, awaySince: Date?) {
+                batteryPercent: Int?, batteryThreshold: Int, awaySince: Date?,
+                untilStopped: Bool = false, lidRuleOn: Bool = false, tooHot: Bool = false) {
         self.timerEnd = timerEnd
         self.now = now
         self.awayFromMac = awayFromMac
@@ -28,28 +35,36 @@ public struct KeepAwakeInputs: Equatable, Sendable {
         self.batteryPercent = batteryPercent
         self.batteryThreshold = batteryThreshold
         self.awaySince = awaySince
+        self.untilStopped = untilStopped
+        self.lidRuleOn = lidRuleOn
+        self.tooHot = tooHot
     }
 }
 
 public enum KeepAwakeReason: Equatable, Sendable {
-    case timer(remaining: TimeInterval), otherInput
+    case timer(remaining: TimeInterval), untilStopped, otherInput
 }
 
 public enum KeepAwakeStop: Equatable, Sendable {
-    case timerFinished, lowBattery(threshold: Int)
+    case timerFinished, lowBattery(threshold: Int), tooHot
 }
 
 public struct KeepAwakeDecision: Equatable, Sendable {
     public let hold: Bool
     public let reason: KeepAwakeReason?
+    /// Ends the manual session, whether it is a timer or an until-stopped session.
     public let clearTimer: Bool
     public let stopped: KeepAwakeStop?
+    /// Closing the lid must not sleep the Mac. Only a running manual session sets this.
+    public let holdLid: Bool
 
-    public init(hold: Bool, reason: KeepAwakeReason?, clearTimer: Bool, stopped: KeepAwakeStop?) {
+    public init(hold: Bool, reason: KeepAwakeReason?, clearTimer: Bool, stopped: KeepAwakeStop?,
+                holdLid: Bool = false) {
         self.hold = hold
         self.reason = reason
         self.clearTimer = clearTimer
         self.stopped = stopped
+        self.holdLid = holdLid
     }
 
     public static let idle = KeepAwakeDecision(hold: false, reason: nil, clearTimer: false, stopped: nil)
@@ -62,27 +77,36 @@ public enum KeepAwakePolicy {
 
     public static func evaluate(_ i: KeepAwakeInputs) -> KeepAwakeDecision {
         let awayWouldHold = awayHolds(i)
+        let manual = i.timerEnd != nil || i.untilStopped
 
         // Strict "below": sitting exactly at the threshold keeps running.
         if i.onBattery, let percent = i.batteryPercent, percent < i.batteryThreshold {
             // An expired timer still counts as running: the stop is what ended it.
-            let hadSomething = i.timerEnd != nil || awayWouldHold
-            return KeepAwakeDecision(hold: false, reason: nil, clearTimer: i.timerEnd != nil,
+            let hadSomething = manual || awayWouldHold
+            return KeepAwakeDecision(hold: false, reason: nil, clearTimer: manual,
                                      stopped: hadSomething ? .lowBattery(threshold: i.batteryThreshold) : nil)
         }
 
         var clearTimer = false
         var stopped: KeepAwakeStop?
-        if let end = i.timerEnd {
+        if manual && i.lidRuleOn && i.tooHot {
+            // A closed lid traps heat, so the session ends rather than risk it.
+            clearTimer = true
+            stopped = .tooHot
+        } else if i.untilStopped {
+            return KeepAwakeDecision(hold: true, reason: .untilStopped, clearTimer: false, stopped: nil,
+                                     holdLid: i.lidRuleOn)
+        } else if let end = i.timerEnd {
             if end > i.now {
                 return KeepAwakeDecision(hold: true, reason: .timer(remaining: end.timeIntervalSince(i.now)),
-                                         clearTimer: false, stopped: nil)
+                                         clearTimer: false, stopped: nil, holdLid: i.lidRuleOn)
             }
             clearTimer = true
             stopped = .timerFinished
         }
 
         if awayWouldHold {
+            // The away rule never holds the lid: the user may be away with it shut.
             // The other input carries on seamlessly, so there's nothing to report as stopped.
             return KeepAwakeDecision(hold: true, reason: .otherInput, clearTimer: clearTimer, stopped: nil)
         }

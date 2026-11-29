@@ -127,6 +127,10 @@ with a small ✕ to stop. Picking another
 preset starts again from now. While it runs, the menu bar icon shows the time left, such as
 `1h 15m`.
 
+The last preset, `∞`, has no time limit: it runs until you press ✕, and the card reads
+`No limit`, `until you stop it`. The battery rule below still ends it, and the menu bar icon
+shows `∞`.
+
 - **Away rule:** Settings › Keep Awake › **Keep awake while the screen shows another input** (on
   by default) keeps the Mac awake while the screen is on a port other than the Mac's, and the
   badge reads that port, such as `HDMI 2`. It ends when you switch back to the Mac from Screen
@@ -134,7 +138,14 @@ preset starts again from now. While it runs, the menu bar icon shows the time le
   can't be seen; the rule therefore gives up after 8 hours.
 - **Battery rule:** **Stop when battery is below** (5–50%, default 20%) ends Keep Awake when the
   MacBook is on battery and drops below that level, and the panel shows
-  `Stopped: battery below 20%`. Plugged in, Keep Awake runs until its timer ends.
+  `Stopped: battery below 20%`. Plugged in, Keep Awake runs until its timer ends or you stop it.
+- **Lid closed:** on a MacBook, the panel's **Keep running with lid closed** switch keeps the Mac
+  running when you close the lid, on battery and with nothing plugged in, while a timer or `∞`
+  session runs. The card adds `lid can close`. When the session ends, closing the lid sleeps the
+  Mac as usual. Locking the screen has never stopped Keep Awake; this switch is only about the lid.
+- **Heat stop:** with the lid switch on, Keep Awake ends if macOS reports the Mac is getting too
+  hot, and the panel shows `Stopped: your Mac got too hot`. Even so, don't leave it running with
+  the lid closed in a bag or sleeve: a closed Mac with no airflow heats up fast.
 
 To check the hold, run:
 

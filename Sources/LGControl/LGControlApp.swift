@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         Self.keepAwake?.assertion.release()
+        Self.keepAwake?.lidSleep.release()
     }
 }
 

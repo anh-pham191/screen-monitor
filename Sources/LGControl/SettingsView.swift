@@ -212,7 +212,8 @@ private struct KeepAwakeSection: View {
         } header: {
             Text("Keep Awake")
         } footer: {
-            Text("Only on battery power. Plugged in, Keep Awake runs until its timer ends.")
+            Text("The battery stop works only on battery power; plugged in, Keep Awake runs until its timer ends or you stop it."
+                 + (LidSleep.isSupported ? " With “Keep running with lid closed” on, Keep Awake also stops if your Mac gets too hot." : ""))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

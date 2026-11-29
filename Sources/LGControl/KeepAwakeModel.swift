@@ -10,10 +10,13 @@ final class KeepAwakeModel: ObservableObject {
     private enum Keys {
         static let away = "keepAwakePS5"
         static let threshold = "keepAwakeBatteryThreshold"
+        static let lidClosed = "keepAwakeLidClosed"
     }
 
     @Published private(set) var timerEnd: Date?
     @Published private(set) var activePreset: KeepAwakePreset?
+    /// A manual session with no end time, running until the user stops it.
+    @Published private(set) var untilStopped = false
     @Published private(set) var decision: KeepAwakeDecision = .idle
     @Published private(set) var lastStop: KeepAwakeStop?
     /// Published apart from `decision` and only on change, so the menu bar label redraws
@@ -22,6 +25,13 @@ final class KeepAwakeModel: ObservableObject {
     @Published var awayRuleOn: Bool {
         didSet {
             defaults.set(awayRuleOn, forKey: Keys.away)
+            evaluate()
+        }
+    }
+    /// While a manual session runs, closing the lid doesn't sleep the Mac. Ignored on a Mac without a lid.
+    @Published var lidRuleOn: Bool {
+        didSet {
+            defaults.set(lidRuleOn, forKey: Keys.lidClosed)
             evaluate()
         }
     }
@@ -37,6 +47,7 @@ final class KeepAwakeModel: ObservableObject {
     }
 
     let assertion = PowerAssertion()
+    let lidSleep = LidSleep()
     private let monitor: MonitorModel
     private let defaults = UserDefaults.standard
     private var awaySince: Date?
@@ -52,6 +63,7 @@ final class KeepAwakeModel: ObservableObject {
     init(monitor: MonitorModel) {
         self.monitor = monitor
         awayRuleOn = defaults.object(forKey: Keys.away) as? Bool ?? true
+        lidRuleOn = defaults.object(forKey: Keys.lidClosed) as? Bool ?? false
         batteryThreshold = KeepAwakePolicy.clampThreshold(defaults.object(forKey: Keys.threshold) as? Int ?? 20)
 
         // @Published emits in willSet, so the sink must hand the new value in rather than
@@ -91,12 +103,21 @@ final class KeepAwakeModel: ObservableObject {
         }
         if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o) }
         if let o = terminateObserver { NotificationCenter.default.removeObserver(o) }
-        // `assertion` releases itself in its own deinit.
+        // `assertion` and `lidSleep` release themselves in their own deinits.
     }
 
     func start(_ preset: KeepAwakePreset) {
         timerEnd = Date().addingTimeInterval(preset.duration)
         activePreset = preset
+        untilStopped = false
+        lastStop = nil
+        evaluate()
+    }
+
+    func startUntilStopped() {
+        timerEnd = nil
+        activePreset = nil
+        untilStopped = true
         lastStop = nil
         evaluate()
     }
@@ -115,16 +136,25 @@ final class KeepAwakeModel: ObservableObject {
         let awayFromMac = input != nil && input != macPort
         awaySince = KeepAwakeState.nextAwaySince(current: awaySince, awayFromMac: awayFromMac, now: now)
         let power = PowerSource.read()
+        let thermal = ProcessInfo.processInfo.thermalState
 
         let d = KeepAwakePolicy.evaluate(KeepAwakeInputs(
             timerEnd: timerEnd, now: now, awayFromMac: awayFromMac, awayRuleOn: awayRuleOn,
             onBattery: power.onBattery, batteryPercent: power.percent,
-            batteryThreshold: batteryThreshold, awaySince: awaySince))
+            batteryThreshold: batteryThreshold, awaySince: awaySince,
+            untilStopped: untilStopped, lidRuleOn: lidRuleOn && LidSleep.isSupported,
+            tooHot: thermal == .serious || thermal == .critical))
 
         if d.hold {
-            assertion.hold(reason: d.reason == .otherInput ? "The screen is showing another input" : "Keep Awake timer")
+            assertion.hold(reason: Self.assertionReason(d.reason))
         } else {
             assertion.release()
+        }
+        // Lid sleep is only kept off alongside the assertion above, which it depends on.
+        if d.holdLid {
+            lidSleep.hold(onBattery: power.onBattery)
+        } else {
+            lidSleep.release()
         }
         if d.clearTimer { clearTimer() }
         let nextStop = KeepAwakeState.nextLastStop(current: lastStop, decision: d)
@@ -138,14 +168,25 @@ final class KeepAwakeModel: ObservableObject {
         updateTick(awayFromMac: awayFromMac, now: now)
     }
 
+    /// Ends the manual session, timer or until-stopped.
     private func clearTimer() {
         timerEnd = nil
         activePreset = nil
+        untilStopped = false
+    }
+
+    private static func assertionReason(_ reason: KeepAwakeReason?) -> String {
+        switch reason {
+        case .otherInput: return "The screen is showing another input"
+        case .untilStopped: return "Keep Awake with no time limit"
+        default: return "Keep Awake timer"
+        }
     }
 
     private func updateTick(awayFromMac: Bool, now: Date) {
         let needed = KeepAwakeState.needsTick(timerEnd: timerEnd, awayRuleOn: awayRuleOn,
-                                              awayFromMac: awayFromMac, awaySince: awaySince, now: now)
+                                              awayFromMac: awayFromMac, awaySince: awaySince, now: now,
+                                              untilStopped: untilStopped)
         if needed, tick == nil {
             let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.evaluate() }
@@ -164,5 +205,6 @@ final class KeepAwakeModel: ObservableObject {
         tick?.invalidate()
         tick = nil
         assertion.release()
+        lidSleep.release()
     }
 }
