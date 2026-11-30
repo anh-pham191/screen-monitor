@@ -145,14 +145,13 @@ final class KeepAwakeModel: ObservableObject {
         let awayFromMac = input != nil && input != macPort
         awaySince = KeepAwakeState.nextAwaySince(current: awaySince, awayFromMac: awayFromMac, now: now)
         let power = PowerSource.read()
-        let thermal = ProcessInfo.processInfo.thermalState
 
         let d = KeepAwakePolicy.evaluate(KeepAwakeInputs(
             timerEnd: timerEnd, now: now, awayFromMac: awayFromMac, awayRuleOn: awayRuleOn,
             onBattery: power.onBattery, batteryPercent: power.percent,
             batteryThreshold: batteryThreshold, awaySince: awaySince,
             untilStopped: untilStopped, lidRuleOn: lidRuleOn && LidSleep.isSupported,
-            tooHot: thermal == .serious || thermal == .critical))
+            tooHot: KeepAwakePolicy.isTooHot(ProcessInfo.processInfo.thermalState)))
 
         if d.hold {
             assertion.hold(reason: Self.assertionReason(d.reason),

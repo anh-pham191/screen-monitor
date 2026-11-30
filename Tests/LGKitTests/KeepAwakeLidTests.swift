@@ -171,3 +171,12 @@ private func inputs(timerEnd: Date? = nil, untilStopped: Bool = false, lidRuleOn
     #expect(KeepAwakeState.holdsDisplay(timer, lidClosed: false, screenCanSleep: false))
     #expect(timer.hold)
 }
+
+// MARK: - Heat threshold
+
+@Test func onlyCriticalHeatCountsAsTooHot() {
+    #expect(!KeepAwakePolicy.isTooHot(.nominal))
+    #expect(!KeepAwakePolicy.isTooHot(.fair))
+    #expect(!KeepAwakePolicy.isTooHot(.serious))
+    #expect(KeepAwakePolicy.isTooHot(.critical))
+}

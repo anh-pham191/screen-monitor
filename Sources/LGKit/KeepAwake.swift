@@ -21,7 +21,7 @@ public struct KeepAwakeInputs: Equatable, Sendable {
     public var untilStopped: Bool
     /// The user's switch for keeping a manual session running with the lid closed.
     public var lidRuleOn: Bool
-    /// macOS reports the thermal state as serious or worse.
+    /// macOS reports the thermal state as critical.
     public var tooHot: Bool
 
     public init(timerEnd: Date?, now: Date, awayFromMac: Bool, awayRuleOn: Bool, onBattery: Bool,
@@ -150,6 +150,12 @@ public enum KeepAwakePolicy {
     public static func ringProgress(remaining: TimeInterval, total: TimeInterval) -> Double {
         guard total > 0 else { return 0 }
         return min(max(remaining / total, 0), 1)
+    }
+
+    /// Only critical heat ends a lid session: at serious macOS is already throttling, and stopping
+    /// there cut short long jobs that the Mac was coping with.
+    public static func isTooHot(_ state: ProcessInfo.ThermalState) -> Bool {
+        state == .critical
     }
 
     public static func clampThreshold(_ v: Int) -> Int {

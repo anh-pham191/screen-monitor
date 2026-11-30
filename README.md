@@ -148,7 +148,7 @@ The gear beside **Keep Awake** in the panel opens its options:
   drops below that level, and the panel shows `Stopped: battery below 20%`. Plugged in, Keep Awake
   runs until its timer ends or you stop it.
 
-With the lid option on, Keep Awake also ends if macOS reports the Mac is getting too hot, and the
+With the lid option on, Keep Awake also ends if macOS reports the Mac's heat as critical, and the
 panel shows `Stopped: your Mac got too hot`. Even so, don't leave it running with the lid closed
 in a bag or sleeve: a closed Mac with no airflow heats up fast.
 
