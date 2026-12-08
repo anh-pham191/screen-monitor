@@ -66,6 +66,7 @@ final class KeepAwakeModel: ObservableObject {
     private var inputSink: AnyCancellable?
     private var portSink: AnyCancellable?
     nonisolated(unsafe) private var wakeObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var screensObserver: NSObjectProtocol?
     nonisolated(unsafe) private var terminateObserver: NSObjectProtocol?
 
     init(monitor: MonitorModel) {
@@ -89,10 +90,17 @@ final class KeepAwakeModel: ObservableObject {
             }
         }
         // A sleep that happened anyway (lid closed) can outlast the timer; settle up on wake.
+        // powerd also clears the lid setting on wake, so send it again.
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.evaluate() }
+            MainActor.assumeIsolated { self?.lidSleep.invalidate(); self?.evaluate() }
+        }
+        // A display connected or removed can make powerd clear the lid setting.
+        screensObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lidSleep.invalidate(); self?.evaluate() }
         }
         // The app delegate releases too; this covers a quit that skips it. powerd also drops
         // a process's assertions when it exits.
@@ -112,6 +120,7 @@ final class KeepAwakeModel: ObservableObject {
         }
         if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o) }
         if let o = terminateObserver { NotificationCenter.default.removeObserver(o) }
+        if let o = screensObserver { NotificationCenter.default.removeObserver(o) }
         // `assertion` and `lidSleep` release themselves in their own deinits.
     }
 
@@ -162,7 +171,7 @@ final class KeepAwakeModel: ObservableObject {
         }
         // Lid sleep is only kept off alongside the assertion above, which it depends on.
         if d.holdLid {
-            lidSleep.hold(onBattery: power.onBattery)
+            lidSleep.hold(onBattery: power.onBattery, now: now)
         } else {
             lidSleep.release()
         }

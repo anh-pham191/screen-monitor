@@ -137,7 +137,11 @@ The gear beside **Keep Awake** in the panel opens its options:
   on battery and with nothing plugged in, while a timer or `∞` session runs. The card adds
   `lid can close`, and the built-in screen turns off while the lid is shut. When the session ends,
   closing the lid sleeps the Mac as usual. Locking the screen has never stopped Keep Awake; this
-  option is only about the lid.
+  option is only about the lid. macOS can switch the setting off by itself (after a wake, a
+  display change or a charger change), so Screen Monitor sends it again at those moments and
+  every few seconds. One case it can't catch: if macOS switches it off while the lid is already
+  shut, such as unplugging the charger with the Mac closed, the Mac sleeps at once. Plug in or
+  unplug with the lid open.
 - **Let the screen turn off** (off by default): keeps only the Mac awake, for background work such
   as builds or Claude Code; the screens sleep after their usual idle time.
 - **Keep awake on another input** (on by default): keeps the Mac awake while the screen is on a

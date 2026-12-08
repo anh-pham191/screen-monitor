@@ -2,6 +2,7 @@ import Foundation
 import IOKit
 import IOKit.pwr_mgt
 import LGKit
+import os
 
 /// Stops closing the MacBook lid from sleeping the Mac, through the IOPMrootDomain user client.
 /// It needs no admin rights. It only works alongside a held PreventUserIdleSystemSleep assertion,
@@ -9,6 +10,11 @@ import LGKit
 ///
 /// The call succeeds without changing the `AppleClamshellCausesSleep` registry property, so that
 /// property can't confirm it worked; `isHeld` reports what was last sent successfully.
+///
+/// powerd writes the same kernel flag (kClamshellSleepDisablePowerd) and clears it on its own after
+/// a wake, a display change or a charger change, so `LidHold` sends it again on those and every few
+/// seconds. If powerd clears it while the lid is already shut, the kernel sleeps at once; an app
+/// can't prevent that.
 final class LidSleep {
     /// True on a Mac with a lid: IOPMrootDomain only reports a clamshell state when there is one.
     static let isSupported: Bool = {
@@ -35,12 +41,22 @@ final class LidSleep {
 
     var isHeld: Bool { state.isHeld }
 
-    /// Idempotent. Sends the setting again when the power source has changed, because plugging in
-    /// or unplugging the charger can drop it on Apple Silicon. A failure leaves it not held, so
-    /// the next call retries.
-    func hold(onBattery: Bool) {
-        state.hold(onBattery: onBattery) { open() && send(disabled: true) }
+    private static let log = Logger(subsystem: "LGControl", category: "LidSleep")
+
+    /// Call on every tick of a lid session. Sends the setting when `LidHold` says it's due; a
+    /// failure leaves it not held, so the next call retries.
+    func hold(onBattery: Bool, now: Date = Date()) {
+        let sent = state.hold(onBattery: onBattery, now: now) { open() && send(disabled: true) }
+        switch sent {
+        case .periodic: Self.log.debug("Lid hold resent (periodic)")
+        case let reason?: Self.log.info("Lid hold sent (\(String(describing: reason), privacy: .public))")
+        case nil: break
+        }
     }
+
+    /// The setting may have been cleared by macOS (after a wake or a display change); the next
+    /// `hold` sends it at once.
+    func invalidate() { state.invalidate() }
 
     /// Restores normal lid sleep whenever it may be off, including after a failed send, then
     /// closes the connection. Safe to call when not held.

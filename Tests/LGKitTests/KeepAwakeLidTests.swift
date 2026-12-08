@@ -144,14 +144,56 @@ private func inputs(timerEnd: Date? = nil, untilStopped: Bool = false, lidRuleOn
     #expect(calls == 1)
 }
 
-@Test func lidHoldResendsOnlyWhenPowerSourceChanges() {
+@Test func lidHoldWithinIntervalResendsOnlyWhenPowerSourceChanges() {
     var hold = LidHold(mayBeDisabled: false)
     var sends = 0
-    hold.hold(onBattery: true) { sends += 1; return true }
-    hold.hold(onBattery: true) { sends += 1; return true }
-    hold.hold(onBattery: false) { sends += 1; return true }
+    hold.hold(onBattery: true, now: t0) { sends += 1; return true }
+    hold.hold(onBattery: true, now: t0 + 1) { sends += 1; return true }
+    hold.hold(onBattery: false, now: t0 + 2) { sends += 1; return true }
     #expect(sends == 2)
     #expect(hold.heldOnBattery == false)
+}
+
+// macOS's power daemon shares the lid setting and turns it off on its own (after a wake, a display
+// change or a charger change), so the hold has to be sent again rather than trusted.
+
+@Test func lidHoldResendsPeriodicallyWhileHeld() {
+    var hold = LidHold(mayBeDisabled: false)
+    var sends = 0
+    #expect(hold.hold(onBattery: true, now: t0) { sends += 1; return true } == .first)
+    #expect(hold.hold(onBattery: true, now: t0 + LidHold.resendInterval - 1) { sends += 1; return true } == nil)
+    #expect(hold.hold(onBattery: true, now: t0 + LidHold.resendInterval) { sends += 1; return true } == .periodic)
+    #expect(sends == 2)
+}
+
+@Test func lidHoldResendsAtOnceAfterPowerSourceChange() {
+    var hold = LidHold(mayBeDisabled: false)
+    hold.hold(onBattery: false, now: t0) { true }
+    #expect(hold.hold(onBattery: true, now: t0 + 1) { true } == .powerChanged)
+}
+
+@Test func lidHoldResendsAtOnceAfterInvalidate() {
+    var hold = LidHold(mayBeDisabled: false)
+    hold.hold(onBattery: true, now: t0) { true }
+    hold.invalidate()
+    #expect(hold.isHeld)
+    #expect(hold.hold(onBattery: true, now: t0 + 1) { true } == .refresh)
+    #expect(hold.hold(onBattery: true, now: t0 + 2) { true } == nil)
+}
+
+@Test func lidHoldInvalidateWhenNotHeldDoesNothing() {
+    var hold = LidHold(mayBeDisabled: false)
+    hold.invalidate()
+    #expect(!hold.isHeld)
+    #expect(hold.hold(onBattery: true, now: t0) { true } == .first)
+}
+
+@Test func lidHoldFailedResendRetriesOnNextCall() {
+    var hold = LidHold(mayBeDisabled: false)
+    hold.hold(onBattery: true, now: t0) { true }
+    hold.invalidate()
+    #expect(hold.hold(onBattery: true, now: t0 + 1) { false } == nil)
+    #expect(hold.hold(onBattery: true, now: t0 + 2) { true } != nil)
 }
 
 // MARK: - Display under a closed lid

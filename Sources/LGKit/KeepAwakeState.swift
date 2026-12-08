@@ -62,10 +62,19 @@ public enum KeepAwakeState {
 /// still have taken effect, and an earlier successful send stays in force until a later one
 /// undoes it, so release keeps trying to restore lid sleep until a send of it succeeds.
 public struct LidHold: Equatable {
+    /// Why a hold sent the setting.
+    public enum Send: Equatable { case first, powerChanged, refresh, periodic }
+
+    /// macOS's power daemon shares the setting and turns it off on its own (after a wake, a display
+    /// change, a charger change), and nothing reports that. So while held it is sent again this often.
+    public static let resendInterval: TimeInterval = 5
+
     /// The power source the setting was last confirmed under; nil means not held.
     public private(set) var heldOnBattery: Bool?
     /// True when lid sleep may be off in the kernel and has not been confirmed restored since.
     public private(set) var mayBeDisabled: Bool
+    private var lastSent: Date?
+    private var stale = false
 
     /// Pass true at launch, so the first release clears a setting left by a crash or force quit.
     public init(mayBeDisabled: Bool) {
@@ -74,18 +83,48 @@ public struct LidHold: Equatable {
 
     public var isHeld: Bool { heldOnBattery != nil }
 
-    /// Sends the setting when not held under this power source. `disable` opens the connection
-    /// and returns whether the send succeeded. A failure leaves it not held, so the next call retries.
-    public mutating func hold(onBattery: Bool, disable: () -> Bool) {
-        if heldOnBattery == onBattery { return }
+    /// Marks a held setting as possibly cleared by macOS, so the next hold sends it at once.
+    public mutating func invalidate() {
+        if isHeld { stale = true }
+    }
+
+    /// Sends the setting when not yet held, when the power source has changed, after `invalidate`,
+    /// or when `resendInterval` has passed. `disable` opens the connection and returns whether the
+    /// send succeeded. A failure leaves it not held, so the next call retries. Returns why it sent,
+    /// or nil when it didn't send or the send failed.
+    @discardableResult
+    public mutating func hold(onBattery: Bool, now: Date = Date(), disable: () -> Bool) -> Send? {
+        let reason: Send
+        if heldOnBattery == nil {
+            reason = .first
+        } else if heldOnBattery != onBattery {
+            reason = .powerChanged
+        } else if stale {
+            reason = .refresh
+        } else if let last = lastSent, now.timeIntervalSince(last) >= Self.resendInterval {
+            reason = .periodic
+        } else {
+            return nil
+        }
         mayBeDisabled = true
-        heldOnBattery = disable() ? onBattery : nil
+        guard disable() else {
+            heldOnBattery = nil
+            lastSent = nil
+            stale = false
+            return nil
+        }
+        heldOnBattery = onBattery
+        lastSent = now
+        stale = false
+        return reason
     }
 
     /// Restores lid sleep when it may be off. `restore` returns whether the send succeeded; on a
     /// failure `mayBeDisabled` stays true so the next release tries again.
     public mutating func release(restore: () -> Bool) {
         heldOnBattery = nil
+        lastSent = nil
+        stale = false
         if mayBeDisabled, restore() { mayBeDisabled = false }
     }
 }
